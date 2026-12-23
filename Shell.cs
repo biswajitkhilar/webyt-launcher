@@ -214,13 +214,15 @@ partial class Shell : Window
             if (dirty) Render();
         };
         Render();
-        if (!preview)
-        {
-            Loaded += async (_, _) => { timer.Start(); if (settings.CheckOnStart || settings.AutoUpdate) await Refresh(true); };
-            timer.Tick += async (_, _) => { if (settings.AutoUpdate) await Refresh(true); };
-        }
+        InitBackground();
         Closing += (_, e) =>
         {
+            if (!quitting && tray != null && settings.Background)
+            {
+                e.Cancel = true;
+                Hide();
+                return;
+            }
             if (tasks.Any(t => t.Active))
             {
                 e.Cancel = true;
@@ -252,8 +254,10 @@ partial class Shell : Window
         }
         await Task.WhenAll(catalog.Append(SelfUpdate.App).Where(p => only == null || only == p).Select(Check));
         lastCheck = DateTime.Now;
-        checking = false; Render();
-        if (!preview && scheduled && settings.AutoUpdate && !tasks.Any(t => t.Active && t.App == SelfUpdate.App))
+        checking = false;
+        if (only == null) TrackUpdates();
+        Render();
+        if (!preview && !quitting && scheduled && settings.AutoUpdate && !tasks.Any(t => t.Active && t.App == SelfUpdate.App))
             foreach (var p in catalog.Where(p => p.CanUpdate && !settings.Excluded.Contains(p.Id) && !Windows.Running(p)))
                 Queue(p, true);
     }

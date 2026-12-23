@@ -94,7 +94,7 @@ static class Feed
     }
 
     public static async Task Fetch(Product p, Release release, string path,
-        IProgress<double> progress, Func<CancellationToken, Task> wait, CancellationToken ct)
+        IProgress<double> progress, Func<CancellationToken, Task> wait, CancellationToken ct, Func<int>? limit = null)
     {
         var disk = new DriveInfo(Path.GetPathRoot(path)!);
         if (disk.AvailableFreeSpace < release.Bytes) throw new IOException("Free up space on " + disk.Name + " to download the installer.");
@@ -108,9 +108,13 @@ static class Feed
         byte[] buffer = new byte[131072];
         long received = 0;
         var clock = Stopwatch.StartNew();
+        var pacing = Stopwatch.StartNew();
+        double due = 0;
         while (true)
         {
             await wait(ct);
+            var speed = limit?.Invoke() ?? 0;
+            double start = pacing.Elapsed.TotalMilliseconds;
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(TimeSpan.FromSeconds(60));
             int count;
@@ -120,6 +124,13 @@ static class Feed
             received += count;
             if (received > release.Bytes) throw new InvalidDataException("The installer exceeds the expected size.");
             await output.WriteAsync(buffer.AsMemory(0, count), ct);
+            if (speed > 0)
+            {
+                due = Math.Max(due, start) + 1000d * count / (speed * 1048576d);
+                var delay = due - pacing.Elapsed.TotalMilliseconds;
+                if (delay >= 2) await Task.Delay(TimeSpan.FromMilliseconds(delay), ct);
+            }
+            else due = 0;
             if (clock.ElapsedMilliseconds > 100) { progress.Report((double)received / release.Bytes); clock.Restart(); }
         }
         if (received != release.Bytes) throw new InvalidDataException("Download incomplete.");
@@ -140,12 +151,24 @@ class Settings
 {
     public bool CheckOnStart { get; set; } = true;
     public bool AutoUpdate { get; set; }
+    public bool Background { get; set; }
+    public bool Alerts { get; set; } = true;
+    public int CheckHours { get; set; } = 4;
+    public int Bandwidth { get; set; }
+    public bool KeepHistory { get; set; } = true;
     public HashSet<string> Excluded { get; set; } = new();
     public static string Root => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WebYT", "Launcher");
     static string FileName => Path.Combine(Root, "settings.json");
     public static Settings Load()
     {
-        try { return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FileName)) is { Excluded: not null } s ? s : new(); }
+        try
+        {
+            var s = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FileName));
+            if (s?.Excluded == null) return new();
+            if (s.CheckHours is not (1 or 4 or 12 or 24)) s.CheckHours = 4;
+            if (s.Bandwidth is not (0 or 1 or 5 or 10 or 25)) s.Bandwidth = 0;
+            return s;
+        }
         catch { return new(); }
     }
     public void Save()

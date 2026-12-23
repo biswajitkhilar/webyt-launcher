@@ -44,15 +44,19 @@ static class Program
                 catch (OperationCanceledException) { log.Add("PASS: download cancellation."); }
                 var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                var limit = p == SelfUpdate.App ? 1 : 10;
                 var fetch = Feed.Fetch(p, release, path, new Progress<double>(), ct =>
                 {
                     started.TrySetResult();
                     return resume.Task.WaitAsync(ct);
-                }, default);
+                }, default, () => limit);
                 await Task.WhenAny(started.Task, fetch);
                 if (fetch.IsCompleted) { await fetch; throw new Exception("Transfer did not pause."); }
+                var elapsed=Stopwatch.StartNew();
                 resume.SetResult();
                 await fetch;
+                if(elapsed.Elapsed.TotalSeconds < release.Bytes/(limit*1048576d)*0.96)throw new Exception("Speed cap not applied.");
+                log.Add($"PASS: {limit} MB/s cap with {elapsed.Elapsed.TotalSeconds:F2} s transfer.");
                 log.Add("PASS: real download paused, resumed and completed.");
                 using var file = File.OpenRead(path);
                 await Feed.Verify(p, release, file, default);
@@ -83,9 +87,20 @@ static class Program
             return app.Run();
         }
         using var mutex = new Mutex(true, SelfUpdate.Instance, out var first);
-        if (!first) { MessageBox.Show("WebYT Launcher is already open.", "WebYT Launcher"); return 0; }
+        if (!first)
+        {
+            if (EventWaitHandle.TryOpenExisting(Shell.RestoreSignal, out var handle))
+            {
+                using (handle) handle.Set();
+            }
+            else MessageBox.Show("WebYT Launcher is already open or updating.", "WebYT Launcher");
+            return 0;
+        }
         if (args.Length == 2 && args[0] == "--after-update" && Guid.TryParseExact(args[1], "N", out var id))
             app.Startup += async (_, _) => await SelfUpdate.Cleanup(id);
-        return app.Run(new Shell());
+        using var signal = new EventWaitHandle(false, EventResetMode.AutoReset, Shell.RestoreSignal);
+        var window = new Shell();
+        var listener = ThreadPool.RegisterWaitForSingleObject(signal, (_, _) => window.Dispatcher.BeginInvoke(window.RestoreWindow), null, -1, false);
+        try { return app.Run(window); } finally { listener.Unregister(null); }
     }
 }

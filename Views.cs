@@ -15,7 +15,7 @@ partial class Shell
         nav.Children.Clear(); body.Children.Clear();
         var updates = catalog.Where(p => p.CanUpdate).ToArray();
         foreach (var (name, glyph, count) in new[]{("Home","\uE80F",0),("All apps","\uECA5",0),
-            ("Installed","\uE73E",0),("Updates","\uE895",updates.Length+(LauncherUpgrade?1:0)),("Downloads","\uE896",tasks.Count(t=>t.Active))})
+            ("Installed","\uE73E",0),("Updates","\uE895",updates.Length+(LauncherUpgrade?1:0)),("Downloads","\uE896",tasks.Count(t=>t.Active)),("Activity","\uE81C",0)})
         {
             if (name == "Downloads")
             {
@@ -31,14 +31,14 @@ partial class Shell
         }
         if (detail != null) { Details(detail); return; }
         var check = Btn(checking ? "Checking…" : "Check for updates", () => _ = Refresh(), "\uE72C", "", !checking);
-        Add(Pair(T(page, 29, Bright, true), page == "Preferences" || page == "Downloads" ? Gap() : check), 22);
+        Add(Pair(T(page, 29, Bright, true), page is "Preferences" or "Activity" or "Downloads" ? Gap() : check), 22);
         if (catalog.Any(p => p.Error != null) && page is not ("Preferences" or "Downloads"))
         {
             var info = T("Couldn’t check all releases. You can still open installed apps.", 13, Gold);
             info.ToolTip = catalog.First(p => p.Error != null).Error;
             Add(Box(info, "#342922", 14), 16);
         }
-        if (page != "Downloads" && tasks.LastOrDefault() is Job last)
+        if (page is not ("Downloads" or "Activity") && tasks.LastOrDefault(t => t.Active || t.Stopped) is Job last && (last.Active || last == tasks.LastOrDefault()))
         {
             var label = last.App.Name + "  ·  " + (last.Active && last.Pause != null ? "Paused" : last.State);
             Add(Box(Pair(T(label, 13, last.Stopped ? Gold : Accent), Btn("View downloads", () => Go("Downloads"), "", "link")), Panel, 10, 10, Line), 16);
@@ -94,6 +94,7 @@ partial class Shell
                 else Blank("Apps are up to date", "Your installed WebYT apps have no pending stable updates.");
                 foreach (var p in catalog.Where(p => p.Local != null && !p.CanUpdate)) Add(Card(p), 12);
                 break;
+            case "Activity": Activity(); break;
             case "Downloads": Transfers(); break;
             case "Preferences": Preferences(); break;
         }
@@ -154,6 +155,7 @@ partial class Shell
         {
             info.Children.Add(T("Installed version   " + (local.Version?.ToString() ?? "Unknown"), 14));
             info.Children.Add(Gap(0, 7)); info.Children.Add(T(local.Path, 13, Muted));
+            InstallTools(p, local, info);
             if (local.Code != Guid.Empty)
             {
                 tools.Children.Add(Gap(8)); tools.Children.Add(Btn("Repair", () => _ = Maintain(p, true)));
@@ -171,16 +173,39 @@ partial class Shell
             {
                 change(!on);
                 try { settings.Save(); } catch (Exception e) { change(on); MessageBox.Show(this, e.Message, Title); }
+                try { ConfigureBackground(); } catch (Exception e) { TrayFailure(e); }
                 Render();
             }, "", on ? "primary" : "");
             switcher.Width = 69; System.Windows.Automation.AutomationProperties.SetName(switcher, title);
             var summary = Stack(T(title, 15, Bright, true), Gap(0, 6), T(subtitle, 13, Muted));
             summary.Margin = new Thickness(0, 0, 15, 0); Add(Box(Pair(summary, switcher), Panel, 20, 12, Line), 12);
         }
+        void Options(string title, string subtitle, int[] options, int current, Action<int> change, Func<int, string> format)
+        {
+            var row = Row();
+            foreach (var value in options)
+            {
+                row.Children.Add(Btn(format(value), () =>
+                {
+                    change(value);
+                    try { settings.Save(); timer.Interval = TimeSpan.FromHours(settings.CheckHours); }
+                    catch (Exception e) { change(current); MessageBox.Show(this, e.Message, Title); }
+                    Render();
+                }, "", current == value ? "primary" : ""));
+                row.Children.Add(Gap(7));
+            }
+            Add(Box(Stack(T(title, 15, Bright, true), Gap(0, 6), T(subtitle, 13, Muted), Gap(0, 13), row), Panel, 20, 12, Line), 12);
+        }
+        Add(T("Background and downloads", 19, Bright, true), 14);
+        Toggle("Keep running in the system tray", "Close the window to keep downloads and update checks running. Right-click the tray icon to exit.", settings.Background, b => settings.Background = b);
+        Toggle("Desktop notifications", "Show update and transfer alerts while the tray icon is active and the window is in the background.", settings.Alerts, b => settings.Alerts = b);
+        Options("Download limit", "Applies to new and active downloads.", [0, 1, 5, 10, 25], settings.Bandwidth, v => settings.Bandwidth = v, v => v == 0 ? "Unlimited" : v + " MB/s");
+        Toggle("Save activity on this PC", "Remember the last 60 results. Clear saved entries from Activity.", settings.KeepHistory, b => settings.KeepHistory = b);
+        Add(Gap(0, 12)); Add(T("Updates", 19, Bright, true), 14);
         LauncherCard();
-        Add(T("Updates", 19, Bright, true), 14);
         Toggle("Check on startup", "Look for new stable releases when the launcher opens.", settings.CheckOnStart, b => settings.CheckOnStart = b);
-        Toggle("Automatic updates", "Check on startup and every four hours while the launcher is open. Only update closed apps.", settings.AutoUpdate, b => settings.AutoUpdate = b);
+        Toggle("Automatic updates", "Check on startup and on schedule. Only update closed apps. Launcher restarts stay manual.", settings.AutoUpdate, b => settings.AutoUpdate = b);
+        Options("Check interval", "Used while tray mode or automatic updates are enabled.", [1, 4, 12, 24], settings.CheckHours, v => settings.CheckHours = v, v => v == 1 ? "Hourly" : v + " hours");
         Add(Gap(0, 14)); Add(T("App preferences", 19, Bright, true), 12);
         foreach (var p in catalog)
             Toggle(p.Name, "Include this app when automatic updates are enabled.", !settings.Excluded.Contains(p.Id),

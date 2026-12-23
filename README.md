@@ -16,7 +16,15 @@ Personal builds use the self-signed WebYT HopeCUT Pro Release Signing certificat
 
 **Update and restart** appears when the installed launcher has a newer stable release. The launcher downloads a signed MSI and checks its size, SHA-256 digest, Windows Authenticode status, pinned publisher certificate, MSI family and version. A temporary copy of the signed launcher waits for the original process to close, verifies the package again, starts Windows Installer and reopens the installed app. The updater blocks ambiguous installations and downgrades. Launcher restarts require a user action.
 
-The app catalog supports search, release notes, installation, repair and removal. Automatic updates for managed apps are off by default. When enabled, they run at startup and every four hours while the launcher is open, skipping open or excluded products. Settings are stored separately in %LOCALAPPDATA%\WebYT\Launcher. Downloads can be paused during a session. A server timeout may require a fresh download.
+The app catalog supports search, release notes, installation, repair and removal. Automatic updates for managed apps are off by default. When enabled, they run at startup and on the selected schedule, skipping open or excluded products. Settings are stored separately in %LOCALAPPDATA%\WebYT\Launcher. Downloads can be paused during a session. A server timeout may require a fresh download.
+
+## Background and downloads
+
+In Preferences, turn on **Keep running in the system tray** to keep downloading and checking for updates when you close the window. Double-click the icon to restore it. The right-click menu opens installed apps, checks for updates, or exits the launcher. Desktop notifications are optional. The check interval can be 1, 4, 12 or 24 hours.
+
+Downloads shows space on the download drive, transfer rate and estimated time remaining. The optional limit applies to launcher downloads, including active transfers. Activity stores up to 60 results locally. Turn logging off in Preferences or clear saved results on the Activity page.
+
+Click an installed app to verify its executable against the expected signing certificate or open its installation folder. The check covers the main executable only.
 
 ## Development
 

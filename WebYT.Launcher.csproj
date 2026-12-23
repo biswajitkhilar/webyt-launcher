@@ -9,7 +9,8 @@
     <RootNamespace>WebYT</RootNamespace>
     <Company>WebYT</Company>
     <Product>WebYT Launcher</Product>
-    <Version>0.1.1</Version>
+    <Version>0.2.0</Version>
+    <UseWindowsForms>true</UseWindowsForms>
     <ApplicationIcon Condition="Exists('Assets/WebYT.ico')">Assets/WebYT.ico</ApplicationIcon>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <DebugType>none</DebugType>
@@ -18,5 +19,8 @@
     <Compile Remove="Artwork.cs" Condition="'$(Configuration)' != 'Debug'" />
     <Resource Include="Assets/*.png" />
     <EmbeddedResource Include="catalog.json" />
+    <EmbeddedResource Include="Assets/WebYT.ico" />
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
   </ItemGroup>
 </Project>
