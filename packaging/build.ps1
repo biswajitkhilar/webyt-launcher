@@ -35,6 +35,21 @@ try {
     $msi=Join-Path $staging $name
     wix build packaging/Launcher.wxs -arch x64 -d "Version=$version" -d "LauncherExe=$exe" -o $msi
     if ($LASTEXITCODE) {throw 'WiX packaging failed.'}
+    # Check property normalization in an isolated session. Do not run the install sequence.
+    $installer=New-Object -ComObject WindowsInstaller.Installer
+    $installer.UILevel=2
+    $session=$installer.OpenPackage($msi,1)
+    try {
+        foreach ($scope in '1','2','MSIINSTALLPERUSER=1') {
+            $session.Property('ALLUSERS')=$scope
+            if ($session.DoAction('WebYTPerUser') -ne 1 -or $session.Property('ALLUSERS') -ne '') {
+                throw 'The launcher did not normalize legacy update arguments to per-user scope.'
+            }
+        }
+    } finally {
+        [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($session)
+        [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($installer)
+    }
     Set-WebYTSignature $msi
     $extract=Join-Path $staging 'extracted'
     wix msi decompile $msi -x $extract -o (Join-Path $staging 'check.wxs')

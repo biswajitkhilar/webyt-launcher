@@ -9,7 +9,7 @@
     <RootNamespace>WebYT</RootNamespace>
     <Company>WebYT</Company>
     <Product>WebYT Launcher</Product>
-    <Version>0.2.0</Version>
+    <Version>0.2.1</Version>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationIcon Condition="Exists('Assets/WebYT.ico')">Assets/WebYT.ico</ApplicationIcon>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>

@@ -136,13 +136,24 @@ static class Windows
             var scope = Info(Key(before.Code), "AssignmentType");
             if (scope != "0" && scope != "1") throw new IOException("Cannot determine installation scope.");
             start.ArgumentList.Add("/passive");
-            start.ArgumentList.Add(scope == "1" ? "ALLUSERS=1" : "ALLUSERS=");
-            if (scope == "0") start.ArgumentList.Add("MSIINSTALLPERUSER=1");
+            // The launcher MSI is per-user only. Never pass an empty ALLUSERS=
+            // followed by another argument, which MSI can parse as a non-empty value.
+            if(p==SelfUpdate.App && scope!="0")
+                throw new IOException("This launcher requires a per-user installation.");
+            if(scope=="1")start.ArgumentList.Add("ALLUSERS=1");
+            else if(p!=SelfUpdate.App){
+                start.ArgumentList.Add("ALLUSERS=2");
+                start.ArgumentList.Add("MSIINSTALLPERUSER=1");
+            }
+            Directory.CreateDirectory(Settings.Root);
+            start.ArgumentList.Add("/L*V");
+            start.ArgumentList.Add(Path.Combine(Settings.Root,p.Id+"-update.log"));
         }
         using var installer = Process.Start(start)!;
         await installer.WaitForExitAsync();
         if (installer.ExitCode == 1602) throw new OperationCanceledException();
-        if (installer.ExitCode is not (0 or 3010)) throw new IOException($"Windows Installer returned {installer.ExitCode}.");
+        if (installer.ExitCode is not (0 or 3010)) throw new IOException($"Windows Installer returned {installer.ExitCode}."+
+            (auto ? $" See {Path.Combine(Settings.Root,p.Id+"-update.log")}." : ""));
         var after = Detect(p);
         if (package == null && !repair ? after != null : after?.Managed != true || after.Version != target)
             throw new IOException("Windows could not confirm the result. Check the installed app.");

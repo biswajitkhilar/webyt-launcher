@@ -4,6 +4,10 @@
            UpgradeCode="3D978323-1E91-4162-8A77-B08C00ABA117">
     <MajorUpgrade Schedule="afterInstallInitialize"
                   DowngradeErrorMessage="A newer version of WebYT Launcher is already installed." />
+    <!-- Older clients pass an empty ALLUSERS argument followed by MSIINSTALLPERUSER.
+         Normalize to the package's per-user scope before related-product discovery. -->
+    <SetProperty Id="ALLUSERS" Action="WebYTPerUser" Value="[WebYTEmpty]"
+                 Before="FindRelatedProducts" Sequence="both" Condition="ALLUSERS" />
     <MediaTemplate EmbedCab="yes" />
     <Icon Id="WebYT.ico" SourceFile="Assets\WebYT.ico" />
     <Property Id="ARPPRODUCTICON" Value="WebYT.ico" />
