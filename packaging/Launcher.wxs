@@ -1,0 +1,32 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="WebYT Launcher" Manufacturer="WebYT" Language="1033"
+           Version="$(var.Version)" Scope="perUser" Compressed="yes"
+           UpgradeCode="3D978323-1E91-4162-8A77-B08C00ABA117">
+    <MajorUpgrade Schedule="afterInstallInitialize"
+                  DowngradeErrorMessage="A newer version of WebYT Launcher is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="WebYT.ico" SourceFile="Assets\WebYT.ico" />
+    <Property Id="ARPPRODUCTICON" Value="WebYT.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/biswajitkhilar/webyt-launcher/releases" />
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="Programs" Name="Programs">
+        <Directory Id="WebYT" Name="WebYT">
+          <Directory Id="INSTALLFOLDER" Name="Launcher">
+            <Component Id="LauncherApp" Guid="E64B3285-3C9D-4117-AAFA-B5BB52C4E78E">
+              <File Id="LauncherExe" Source="$(var.LauncherExe)" Name="webyt-launcher.exe" KeyPath="yes">
+                <Shortcut Id="StartMenu" Directory="ProgramMenuFolder" Name="WebYT Launcher"
+                          Advertise="yes" Icon="WebYT.ico" WorkingDirectory="INSTALLFOLDER" />
+              </File>
+              <RemoveFolder Id="RemoveLauncher" On="uninstall" />
+              <RemoveFolder Id="RemoveVendorIfEmpty" Directory="WebYT" On="uninstall" />
+            </Component>
+          </Directory>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <Feature Id="Launcher" Title="WebYT Launcher" Level="1">
+      <ComponentRef Id="LauncherApp" />
+    </Feature>
+  </Package>
+</Wix>

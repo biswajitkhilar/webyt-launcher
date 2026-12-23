@@ -1,0 +1,13 @@
+[
+  {
+    "id": "hopecut-pro",
+    "name": "HopeCUT Pro",
+    "category": "Video",
+    "description": "Edit video, refine color and track subjects with AI rotoscoping.",
+    "repository": "biswajitkhilar/hopecut-pro",
+    "upgradeCode": "22F80C59-91BB-4724-8FC0-3E4C5933AF21",
+    "component": "3E4DF3C3-3C51-416F-9DF5-015A2F3A3BE2",
+    "icon": "HopeCUT.png",
+    "signerSha256": "AA52871F99D4D0DA10C5031198446EB14B2FD04E2E3B46762991419E29FA2381"
+  }
+]

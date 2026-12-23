@@ -1,0 +1,14 @@
+bin/
+obj/
+*.log
+.vs/
+*.user
+dist/
+*.pfx
+*.p12
+*.key
+*.pem
+*.cer
+.env*
+*.wixpdb
+FEATURE_SPEC.md
